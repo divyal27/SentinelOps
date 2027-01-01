@@ -1,0 +1,100 @@
+# SentinelOps Local Observability Stack (Prometheus + Alertmanager + Loki + Promtail + Grafana)
+# Start (after starting docker/docker-compose.yml):
+#   docker compose -f observability/docker-compose.observability.yml up -d
+# Stop to free RAM:
+#   docker compose -f observability/docker-compose.observability.yml down
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: sentinelops-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=24h"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.50"
+    networks:
+      - sentinelops-net
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    container_name: sentinelops-alertmanager
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+          cpus: "0.20"
+    networks:
+      - sentinelops-net
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: sentinelops-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+    ports:
+      - "3100:3100"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.50"
+    networks:
+      - sentinelops-net
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: sentinelops-promtail
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+    networks:
+      - sentinelops-net
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: sentinelops-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local_admin_change_me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.50"
+    networks:
+      - sentinelops-net
+
+networks:
+  sentinelops-net:
+    external: true

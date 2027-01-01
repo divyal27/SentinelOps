@@ -1,0 +1,44 @@
+groups:
+  - name: sentinelops-sre-alerts
+    rules:
+      - alert: SentinelOpsDown
+        expr: up{job="sentinelops-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: sentinelops-api
+        annotations:
+          summary: "SentinelOps API is down"
+          description: "Prometheus cannot scrape sentinelops-api for more than 30 seconds."
+          runbook: "incidents/runbooks/service-crash.md"
+
+      - alert: SentinelOpsHighErrorRate
+        expr: |
+          (
+            sum(rate(sentinelops_http_requests_total{status_code=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(sentinelops_http_requests_total[2m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          service: sentinelops-api
+        annotations:
+          summary: "High 5xx error rate (> 5%) on SentinelOps API"
+          description: "5xx error rate is {{ $value | humanizePercentage }} over the last 2 minutes."
+          runbook: "incidents/runbooks/bad-deployment.md"
+
+      - alert: SentinelOpsHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(sentinelops_http_request_duration_seconds_bucket{path=~"/api/.*"}[2m])) by (le)
+          ) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+          service: sentinelops-api
+        annotations:
+          summary: "SentinelOps API p95 latency exceeded 500ms SLO"
+          description: "Current p95 latency is {{ $value | humanizeDuration }}."
+          runbook: "incidents/runbooks/high-latency.md"

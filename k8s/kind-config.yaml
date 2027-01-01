@@ -1,0 +1,19 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: sentinelops
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.31.4
+    extraPortMappings:
+      # SentinelOps API NodePort
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP
+      # Grafana NodePort
+      - containerPort: 30300
+        hostPort: 30300
+        protocol: TCP
+      # Prometheus NodePort
+      - containerPort: 30090
+        hostPort: 30090
+        protocol: TCP

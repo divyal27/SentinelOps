@@ -1,0 +1,17 @@
+directory:
+  - docker
+  - k8s
+  - helm
+  - terraform
+framework:
+  - dockerfile
+  - kubernetes
+  - helm
+  - terraform
+compact: true
+quiet: true
+# Skip checks that require cloud-specific registries or enterprise admission controllers not applicable to local kind
+skip-check:
+  - CKV_K8S_43 # Image digest pinning (we pin immutable commit SHA tags in local/Argo CD)
+  - CKV_K8S_21 # Default namespace check on local scratch manifests
+  - CKV2_K8S_6 # NetworkPolicy optional for local kind

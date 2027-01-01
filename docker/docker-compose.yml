@@ -1,0 +1,76 @@
+# SentinelOps Local Docker Compose Stack
+# Start: docker compose -f docker/docker-compose.yml up -d --build
+# Stop (keeps DB volume): docker compose -f docker/docker-compose.yml down
+# Stop & wipe DB volume:  docker compose -f docker/docker-compose.yml down -v
+# RAM Rule: Do NOT run this stack at the same time as the kind Kubernetes cluster.
+
+services:
+  db:
+    image: postgres:16.6-alpine
+    container_name: sentinelops-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelops}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinelops_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password_change_me}
+    volumes:
+      - sentinelops_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinelops_user} -d ${POSTGRES_DB:-sentinelops}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.50"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - sentinelops-net
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: sentinelops-api:local
+    container_name: sentinelops-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: ${APP_NAME:-sentinelops}
+      APP_ENV: ${APP_ENV:-local-compose}
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelops_user}:${POSTGRES_PASSWORD:-local_dev_password_change_me}@db:5432/${POSTGRES_DB:-sentinelops}
+      ENABLE_CHAOS_ENDPOINTS: ${ENABLE_CHAOS_ENDPOINTS:-false}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.50"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - sentinelops-net
+
+volumes:
+  sentinelops_pgdata:
+    name: sentinelops_pgdata
+
+networks:
+  sentinelops-net:
+    name: sentinelops-net
+    driver: bridge

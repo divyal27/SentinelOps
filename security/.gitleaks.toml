@@ -1,0 +1,11 @@
+title = "SentinelOps Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow safe placeholder values in example and documentation files"
+paths = [
+  '''^\.env\.example$''',
+  '''^security/DEMO_FINDING_WALKTHROUGH\.md$''',
+]

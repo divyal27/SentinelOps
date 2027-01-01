@@ -1,0 +1,52 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/divyal27/sentinelops-api
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  type: NodePort
+  port: 8000
+  nodePort: 30080
+
+config:
+  appName: sentinelops
+  appEnv: kind-gitops
+  appVersion: "1.0.0"
+  logLevel: INFO
+  enableChaosEndpoints: "false"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  readiness:
+    path: /ready
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+postgres:
+  enabled: true
+  image: postgres:16.6-alpine
+  database: sentinelops
+  username: sentinelops_user
+  # Local demo default only; override via external secret in real environments
+  password: local_kind_password_change_me
+  storageSize: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi

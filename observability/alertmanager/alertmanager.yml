@@ -1,0 +1,13 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "service"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+  receiver: "local-null-receiver"
+
+receivers:
+  - name: "local-null-receiver"
+    # Replace with a local webhook or Slack/Discord webhook URL if desired (never commit real URLs)

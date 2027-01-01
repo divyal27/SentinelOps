@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sentinelops-db-secret
+  namespace: sentinelops
+type: Opaque
+stringData:
+  POSTGRES_DB: sentinelops
+  POSTGRES_USER: sentinelops_user
+  POSTGRES_PASSWORD: local_kind_password_change_me
+  DATABASE_URL: postgresql+psycopg://sentinelops_user:local_kind_password_change_me@sentinelops-db:5432/sentinelops
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sentinelops-pgdata
+  namespace: sentinelops
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentinelops-db
+  namespace: sentinelops
+  labels:
+    app: sentinelops-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sentinelops-db
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: sentinelops-db
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 70
+      containers:
+        - name: postgres
+          image: postgres:16.6-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+              name: postgres
+          envFrom:
+            - secretRef:
+                name: sentinelops-db-secret
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "sentinelops_user", "-d", "sentinelops"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "sentinelops_user", "-d", "sentinelops"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: sentinelops-pgdata
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinelops-db
+  namespace: sentinelops
+spec:
+  selector:
+    app: sentinelops-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
